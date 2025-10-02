@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Security Auto-Fixer</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header compact-header">
+            <div class="header-content">
+                <div class="header-top">
+                    <div class="logo">
+                        <div class="logo-icon">
+                            <i class="fas fa-shield-alt"></i>
+                        </div>
+                        <h1>Code Security Auto-Fixer</h1>
+                    </div>
+                    <div class="header-controls">
+                        <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()">
+                            <i class="fas fa-moon"></i>
+                        </button>
+                    </div>
+                </div>
+                <p class="subtitle">Scan your code repositories for security vulnerabilities</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="scan-form-container">
+                <div class="form-card" data-aos="fade-up" data-aos-delay="200">
+                    <div class="form-header">
+                        <h2>Start Security Scan</h2>
+                        <p>Choose how to scan your code: repository or file upload</p>
+                    </div>
+                    
+                    <!-- Scan Type Selection -->
+                    <div class="scan-type-selector">
+                        <div class="type-option active" data-type="repository">
+                            <div class="type-icon">
+                                <i class="fas fa-code-branch"></i>
+                            </div>
+                            <div class="type-content">
+                                <h3>Repository</h3>
+                                <p>Scan a local directory or GitHub repository</p>
+                            </div>
+                        </div>
+                        <div class="type-option" data-type="upload">
+                            <div class="type-icon">
+                                <i class="fas fa-upload"></i>
+                            </div>
+                            <div class="type-content">
+                                <h3>File Upload</h3>
+                                <p>Upload a single file or zip archive</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Repository Form -->
+                    <form id="scanForm" class="scan-form" style="display: block;">
+                        <div class="input-group">
+                            <label for="repository">
+                                <i class="fas fa-code-branch"></i>
+                                Repository Path or URL
+                            </label>
+                            <div class="input-wrapper">
+                                <input 
+                                    type="text" 
+                                    id="repository" 
+                                    name="repository" 
+                                    placeholder="e.g., /path/to/repo or https://github.com/user/repo"
+                                >
+                                <div class="input-focus-line"></div>
+                            </div>
+                            <div class="input-help">
+                                <i class="fas fa-info-circle"></i>
+                                <small>Supports local directories and GitHub repositories</small>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="scan-button" id="scanButton">
+                            <div class="button-content">
+                                <i class="fas fa-play"></i>
+                                <span>Start Security Scan</span>
+                            </div>
+                            <div class="button-ripple"></div>
+                        </button>
+                    </form>
+                    
+                    <!-- File Upload Form -->
+                    <form id="uploadForm" class="scan-form" style="display: none;" enctype="multipart/form-data">
+                        <div class="input-group">
+                            <label for="file">
+                                <i class="fas fa-file-upload"></i>
+                                Select File to Upload
+                            </label>
+                            <div class="file-upload-wrapper">
+                                <input 
+                                    type="file" 
+                                    id="file" 
+                                    name="file" 
+                                    accept=".txt,.py,.js,.java,.html,.css,.php,.rb,.go,.rs,.ts,.cpp,.c,.cc,.cxx,.h,.hpp,.json,.xml,.md,.zip"
+                                    required
+                                >
+                                <div class="file-upload-display">
+                                    <div class="file-upload-icon">
+                                        <i class="fas fa-cloud-upload-alt"></i>
+                                    </div>
+                                    <div class="file-upload-text">
+                                        <span class="file-upload-label">Choose file or drag & drop</span>
+                                        <span class="file-upload-info">Supports single files and zip archives (max 50MB)</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="input-help">
+                                <i class="fas fa-info-circle"></i>
+                                <small>Supported formats: .py, .js, .java, .html, .css, .php, .rb, .go, .rs, .ts, .cpp, .c, .zip and more</small>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="scan-button" id="uploadButton">
+                            <div class="button-content">
+                                <i class="fas fa-upload"></i>
+                                <span>Upload & Scan</span>
+                            </div>
+                            <div class="button-ripple"></div>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Progress Section -->
+            <div id="progressSection" class="progress-section hidden">
+                <div class="progress-card" data-aos="fade-up">
+                    <div class="progress-header">
+                        <div class="progress-icon">
+                            <i class="fas fa-cog fa-spin"></i>
+                        </div>
+                        <h3>Scanning in Progress</h3>
+                        <div class="scan-id">
+                            <i class="fas fa-fingerprint"></i>
+                            <span>Scan ID: <strong id="scanId"></strong></span>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-content">
+                        <div class="progress-bar-container">
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="progressFill">
+                                    <div class="progress-shine"></div>
+                                </div>
+                                <div class="progress-dots">
+                                    <div class="dot"></div>
+                                    <div class="dot"></div>
+                                    <div class="dot"></div>
+                                </div>
+                            </div>
+                            <div class="progress-text">
+                                <span id="progressPercent">0%</span>
+                            </div>
+                        </div>
+                        
+                        <div class="current-step">
+                            <div class="step-icon">
+                                <i class="fas fa-info-circle"></i>
+                            </div>
+                            <div class="step-content">
+                                <span id="currentStep">Initializing...</span>
+                                <div class="step-pulse"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Section -->
+            <div id="resultsSection" class="results-section hidden">
+                <div class="results-card" data-aos="fade-up">
+                    <div class="results-header">
+                        <div class="results-title">
+                            <div class="results-icon">
+                                <i class="fas fa-chart-bar"></i>
+                            </div>
+                            <h3>Scan Results</h3>
+                        </div>
+                        <div class="results-actions">
+                            <button class="action-button secondary" onclick="downloadReport()">
+                                <i class="fas fa-download"></i> 
+                                <span>Download Report</span>
+                            </button>
+                            <button class="action-button primary" onclick="startNewScan()">
+                                <i class="fas fa-plus"></i> 
+                                <span>New Scan</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="results-content">
+                        <div class="toolbar" data-aos="fade-up">
+                            <div class="toolbar-left">
+                                <div class="search-group">
+                                    <i class="fas fa-search"></i>
+                                    <input id="filterSearch" type="text" placeholder="Search issues and files...">
+                                </div>
+                                <div class="select-group">
+                                    <i class="fas fa-language"></i>
+                                    <select id="filterLanguage">
+                                        <option value="all">All languages</option>
+                                    </select>
+                                </div>
+                                <div class="select-group">
+                                    <i class="fas fa-layer-group"></i>
+                                    <select id="filterSeverity">
+                                        <option value="all">All severities</option>
+                                        <option value="critical">Critical</option>
+                                        <option value="high">High</option>
+                                        <option value="medium">Medium</option>
+                                        <option value="low">Low</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="toolbar-right">
+                                <label class="switch">
+                                    <input id="filterOnlyIssues" type="checkbox">
+                                    <span class="slider"></span>
+                                </label>
+                                <span class="switch-label">Only files with issues</span>
+                                <div class="select-group">
+                                    <i class="fas fa-sort"></i>
+                                    <select id="sortSelect">
+                                        <option value="severity">Sort by severity</option>
+                                        <option value="name">Sort by name</option>
+                                        <option value="status">Sort by status</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="summary-stats sticky-summary">
+                            <div class="stat-card" data-aos="fade-up" data-aos-delay="100">
+                                <div class="stat-icon">
+                                    <i class="fas fa-file-code"></i>
+                                    <div class="stat-icon-bg"></div>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number" id="totalFiles" data-count="0">0</div>
+                                    <div class="stat-label">Total Files</div>
+                                </div>
+                                <div class="stat-glow"></div>
+                            </div>
+                            
+                            <div class="stat-card" data-aos="fade-up" data-aos-delay="200">
+                                <div class="stat-icon">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    <div class="stat-icon-bg"></div>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number" id="totalIssues" data-count="0">0</div>
+                                    <div class="stat-label">Security Issues</div>
+                                </div>
+                                <div class="stat-glow"></div>
+                            </div>
+                            
+                            <div class="stat-card" data-aos="fade-up" data-aos-delay="300">
+                                <div class="stat-icon">
+                                    <i class="fas fa-check-circle"></i>
+                                    <div class="stat-icon-bg"></div>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number" id="cleanFiles" data-count="0">0</div>
+                                    <div class="stat-label">Clean Files</div>
+                                </div>
+                                <div class="stat-glow"></div>
+                            </div>
+                            
+                            <div class="stat-card" data-aos="fade-up" data-aos-delay="400">
+                                <div class="stat-icon">
+                                    <i class="fas fa-language"></i>
+                                    <div class="stat-icon-bg"></div>
+                                </div>
+                                <div class="stat-content">
+                                    <div class="stat-number" id="languages" data-count="0">0</div>
+                                    <div class="stat-label">Languages</div>
+                                </div>
+                                <div class="stat-glow"></div>
+                            </div>
+                        </div>
+
+                        <!-- Data Visualization Charts -->
+                        <div class="charts-section">
+                            <div class="chart-container" data-aos="fade-up" data-aos-delay="100">
+                                <div class="chart-header">
+                                    <div class="chart-icon">
+                                        <i class="fas fa-chart-pie"></i>
+                                    </div>
+                                    <h4>Issue Type Distribution</h4>
+                                </div>
+                                <div class="chart-wrapper">
+                                    <canvas id="issueTypeChart"></canvas>
+                                </div>
+                            </div>
+                            
+                            <div class="chart-container" data-aos="fade-up" data-aos-delay="200">
+                                <div class="chart-header">
+                                    <div class="chart-icon">
+                                        <i class="fas fa-chart-bar"></i>
+                                    </div>
+                                    <h4>Language Distribution</h4>
+                                </div>
+                                <div class="chart-wrapper">
+                                    <canvas id="languageChart"></canvas>
+                                </div>
+                            </div>
+                            
+                            <div class="chart-container" data-aos="fade-up" data-aos-delay="300">
+                                <div class="chart-header">
+                                    <div class="chart-icon">
+                                        <i class="fas fa-shield-alt"></i>
+                                    </div>
+                                    <h4>Security Severity</h4>
+                                </div>
+                                <div class="chart-wrapper">
+                                    <canvas id="severityChart"></canvas>
+                                </div>
+                            </div>
+                            
+                            <div class="chart-container" data-aos="fade-up" data-aos-delay="400">
+                                <div class="chart-header">
+                                    <div class="chart-icon">
+                                        <i class="fas fa-tasks"></i>
+                                    </div>
+                                    <h4>File Status Overview</h4>
+                                </div>
+                                <div class="chart-wrapper">
+                                    <canvas id="fileStatusChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="results-tabs">
+                            <div class="tab-buttons">
+                                <button class="tab-button active" onclick="showTab(event, 'issues')">
+                                    <div class="tab-icon">
+                                        <i class="fas fa-bug"></i>
+                                    </div>
+                                    <span>Security Issues</span>
+                                    <div class="tab-indicator"></div>
+                                </button>
+                                <button class="tab-button" onclick="showTab(event, 'files')">
+                                    <div class="tab-icon">
+                                        <i class="fas fa-folder"></i>
+                                    </div>
+                                    <span>File Status</span>
+                                    <div class="tab-indicator"></div>
+                                </button>
+                                <button class="tab-button" onclick="showTab(event, 'summary')">
+                                    <div class="tab-icon">
+                                        <i class="fas fa-info"></i>
+                                    </div>
+                                    <span>Summary</span>
+                                    <div class="tab-indicator"></div>
+                                </button>
+                            </div>
+                            
+                            <div class="tab-content">
+                                <div id="issuesTab" class="tab-panel active">
+                                    <div class="issues-list" id="issuesList">
+                                        <!-- Issues will be populated here -->
+                                    </div>
+                                </div>
+                                
+                                <div id="filesTab" class="tab-panel">
+                                    <div class="files-list" id="filesList">
+                                        <!-- Files will be populated here -->
+                                    </div>
+                                </div>
+                                
+                                <div id="summaryTab" class="tab-panel">
+                                    <div class="summary-content" id="summaryContent">
+                                        <!-- Summary will be populated here -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>&copy; 2024 Code Security Auto-Fixer. Built with ❤️ for secure coding.</p>
+        </footer>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script>
+        // Initialize AOS (Animate On Scroll)
+        AOS.init({
+            duration: 800,
+            easing: 'ease-in-out',
+            once: true,
+            offset: 100
+        });
+    </script>
+</body>
+</html>

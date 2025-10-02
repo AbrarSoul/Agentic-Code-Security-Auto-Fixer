@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scan Results - Code Security Auto-Fixer</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-background">
+                <div class="floating-shapes">
+                    <div class="shape shape-1"></div>
+                    <div class="shape shape-2"></div>
+                    <div class="shape shape-3"></div>
+                    <div class="shape shape-4"></div>
+                </div>
+            </div>
+            <div class="header-content">
+                <div class="header-top">
+                    <div class="logo">
+                        <div class="logo-icon">
+                            <i class="fas fa-shield-alt"></i>
+                            <div class="logo-glow"></div>
+                        </div>
+                        <h1>Code Security Auto-Fixer</h1>
+                    </div>
+                    <div class="header-controls">
+                        <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()">
+                            <i class="fas fa-moon"></i>
+                        </button>
+                    </div>
+                </div>
+                <p class="subtitle">Scan Results for {{ results.repo_path }}</p>
+                <div class="header-stats">
+                    <div class="stat-item" data-aos="fade-up" data-aos-delay="100">
+                        <div class="stat-icon-wrapper">
+                            <i class="fas fa-clock"></i>
+                        </div>
+                        <span>Completed: {{ results.completed_at[:19] if results.completed_at else 'N/A' }}</span>
+                    </div>
+                    <div class="stat-item" data-aos="fade-up" data-aos-delay="200">
+                        <div class="stat-icon-wrapper">
+                            <i class="fas fa-code-branch"></i>
+                        </div>
+                        {% set lang_count = (results.languages | select('lower') | reject('in', ['unknown','text']) | list | length) %}
+                        <span>{{ lang_count }} Languages Detected</span>
+                    </div>
+                    <div class="stat-item" data-aos="fade-up" data-aos-delay="300">
+                        <div class="stat-icon-wrapper">
+                            <i class="fas fa-shield-virus"></i>
+                        </div>
+                        {% set clean_files = results.file_status | selectattr('status', 'equalto', 'clean') | list | length %}
+                        {% set files_with_issues = (results.file_status|length) - clean_files %}
+                        <span>{{ files_with_issues }} Security Issues</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="results-container">
+                <div class="results-header">
+                    <div class="results-title">
+                        <div class="results-icon">
+                            <i class="fas fa-chart-bar"></i>
+                        </div>
+                        <h2>Detailed Scan Results</h2>
+                    </div>
+                    <div class="results-actions">
+                        <button class="action-button secondary" onclick="window.location.href='/'">
+                            <i class="fas fa-arrow-left"></i> 
+                            <span>Back to Scanner</span>
+                        </button>
+                        <button class="action-button primary" onclick="downloadReport()">
+                            <i class="fas fa-download"></i> 
+                            <span>Download Report</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="toolbar" data-aos="fade-up">
+                    <div class="toolbar-left">
+                        <div class="search-group">
+                            <i class="fas fa-search"></i>
+                            <input id="filterSearch" type="text" placeholder="Search issues and files...">
+                        </div>
+                        <div class="select-group">
+                            <i class="fas fa-language"></i>
+                            <select id="filterLanguage">
+                                <option value="all">All languages</option>
+                                {% for l in results.languages %}
+                                    {% if l|lower not in ['unknown','text'] %}
+                                        <option value="{{ l|lower }}">{{ l|lower }}</option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="select-group">
+                            <i class="fas fa-layer-group"></i>
+                            <select id="filterSeverity">
+                                <option value="all">All severities</option>
+                                <option value="critical">Critical</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="toolbar-right">
+                        <label class="switch">
+                            <input id="filterOnlyIssues" type="checkbox">
+                            <span class="slider"></span>
+                        </label>
+                        <span class="switch-label">Only files with issues</span>
+                        <div class="select-group">
+                            <i class="fas fa-sort"></i>
+                            <select id="sortSelect">
+                                <option value="severity">Sort by severity</option>
+                                <option value="name">Sort by name</option>
+                                <option value="status">Sort by status</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Summary Stats -->
+                <div class="summary-stats">
+                    <div class="stat-card" data-aos="fade-up" data-aos-delay="100">
+                        <div class="stat-icon">
+                            <i class="fas fa-file-code"></i>
+                            <div class="stat-icon-bg"></div>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-number" data-count="{{ results.file_status|length }}">{{ results.file_status|length }}</div>
+                            <div class="stat-label">Total Files</div>
+                        </div>
+                        <div class="stat-glow"></div>
+                    </div>
+                    
+                    <div class="stat-card" data-aos="fade-up" data-aos-delay="200">
+                        <div class="stat-icon">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <div class="stat-icon-bg"></div>
+                        </div>
+                        <div class="stat-content">
+                            {% set clean_files2 = results.file_status | selectattr('status', 'equalto', 'clean') | list | length %}
+                            {% set files_with_issues2 = (results.file_status|length) - clean_files2 %}
+                            <div class="stat-number" data-count="{{ files_with_issues2 }}">{{ files_with_issues2 }}</div>
+                            <div class="stat-label">Security Issues</div>
+                        </div>
+                        <div class="stat-glow"></div>
+                    </div>
+                    
+                    <div class="stat-card" data-aos="fade-up" data-aos-delay="300">
+                        <div class="stat-icon">
+                            <i class="fas fa-check-circle"></i>
+                            <div class="stat-icon-bg"></div>
+                        </div>
+                        <div class="stat-content">
+                            <div class="stat-number" data-count="{{ results.file_status|selectattr('status', 'equalto', 'clean')|list|length }}">{{ results.file_status|selectattr('status', 'equalto', 'clean')|list|length }}</div>
+                            <div class="stat-label">Clean Files</div>
+                        </div>
+                        <div class="stat-glow"></div>
+                    </div>
+                    
+                    <div class="stat-card" data-aos="fade-up" data-aos-delay="400">
+                        <div class="stat-icon">
+                            <i class="fas fa-language"></i>
+                            <div class="stat-icon-bg"></div>
+                        </div>
+                        <div class="stat-content">
+                            {% set lang_count_card = (results.languages | select('lower') | reject('in', ['unknown','text']) | list | length) %}
+                            <div class="stat-number" data-count="{{ lang_count_card }}">{{ lang_count_card }}</div>
+                            <div class="stat-label">Languages</div>
+                        </div>
+                        <div class="stat-glow"></div>
+                    </div>
+                </div>
+
+                <!-- Data Visualization Charts -->
+                <div class="charts-section">
+                    <div class="chart-container" data-aos="fade-up" data-aos-delay="100">
+                        <div class="chart-header">
+                            <div class="chart-icon">
+                                <i class="fas fa-chart-pie"></i>
+                            </div>
+                            <h4>Issue Type Distribution</h4>
+                        </div>
+                        <div class="chart-wrapper">
+                            <canvas id="issueTypeChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-container" data-aos="fade-up" data-aos-delay="200">
+                        <div class="chart-header">
+                            <div class="chart-icon">
+                                <i class="fas fa-chart-bar"></i>
+                            </div>
+                            <h4>Language Distribution</h4>
+                        </div>
+                        <div class="chart-wrapper">
+                            <canvas id="languageChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-container" data-aos="fade-up" data-aos-delay="300">
+                        <div class="chart-header">
+                            <div class="chart-icon">
+                                <i class="fas fa-shield-alt"></i>
+                            </div>
+                            <h4>Security Severity</h4>
+                        </div>
+                        <div class="chart-wrapper">
+                            <canvas id="severityChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="chart-container" data-aos="fade-up" data-aos-delay="400">
+                        <div class="chart-header">
+                            <div class="chart-icon">
+                                <i class="fas fa-tasks"></i>
+                            </div>
+                            <h4>File Status Overview</h4>
+                        </div>
+                        <div class="chart-wrapper">
+                            <canvas id="fileStatusChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Issues List -->
+                <div class="issues-section">
+                    <h3><i class="fas fa-bug"></i> Security Issues Found</h3>
+                    {% if results.explanations %}
+                        {% for issue in results.explanations %}
+                        <div class="issue-card">
+                            <div class="issue-header">
+                                <div class="issue-file">
+                                    <i class="fas fa-file-code"></i>
+                                    <span>{{ issue.file }}</span>
+                                </div>
+                                <div class="issue-type">
+                                    <span class="issue-badge">{{ issue.issue }}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="issue-content">
+                                <div class="issue-explanation">
+                                    <h4><i class="fas fa-info-circle"></i> Issue Description</h4>
+                                    <p>{{ issue.explanation }}</p>
+                                </div>
+                                
+                                <!-- Side-by-side Code Comparison -->
+                                <div class="code-comparison">
+                                    <h4><i class="fas fa-code"></i> Code Comparison</h4>
+                                    <div class="comparison-container">
+                                        <div class="code-column vulnerable">
+                                            <div class="code-header">
+                                                <i class="fas fa-exclamation-triangle"></i>
+                                                <span>Vulnerable Code</span>
+                                            </div>
+                                            <div class="code-content">
+                                                <pre><code class="language-{{ get_language_from_file(issue.file) }}">{{ issue.code }}</code></pre>
+                                            </div>
+                                        </div>
+                                        <div class="code-column secure">
+                                            <div class="code-header">
+                                                <i class="fas fa-shield-alt"></i>
+                                                <span>Secure Solution</span>
+                                            </div>
+                                            <div class="code-content">
+                                                <pre><code class="language-{{ get_language_from_file(issue.file) }}">{{ issue.suggestion }}</code></pre>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="issue-suggestion">
+                                    <h4><i class="fas fa-lightbulb"></i> Detailed Fix Instructions</h4>
+                                    <div class="code-suggestion">
+                                        <pre><code class="language-{{ get_language_from_file(issue.file) }}">{{ issue.suggestion }}</code></pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="no-issues">
+                            <i class="fas fa-check-circle"></i>
+                            <h3>No Security Issues Found!</h3>
+                            <p>Your code appears to be secure. Great job!</p>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- File Status -->
+                <div class="files-section">
+                    <h3><i class="fas fa-folder"></i> File Status Overview</h3>
+                    <div class="files-grid">
+                        {% for file in results.file_status %}
+                        <div class="file-card {{ file.status }}">
+                            <div class="file-icon">
+                                {% if file.language == 'python' %}
+                                    <i class="fab fa-python"></i>
+                                {% elif file.language == 'javascript' %}
+                                    <i class="fab fa-js-square"></i>
+                                {% elif file.language == 'java' %}
+                                    <i class="fab fa-java"></i>
+                                {% elif file.language == 'html' %}
+                                    <i class="fab fa-html5"></i>
+                                {% elif file.language == 'c' %}
+                                    <i class="fas fa-code"></i>
+                                {% else %}
+                                    <i class="fas fa-file"></i>
+                                {% endif %}
+                            </div>
+                            <div class="file-info">
+                                <div class="file-name">{{ file.file }}</div>
+                                <div class="file-language">{{ file.language }}</div>
+                            </div>
+                            <div class="file-status">
+                                {% if file.status == 'clean' %}
+                                    <i class="fas fa-check-circle"></i>
+                                    <span>Clean</span>
+                                {% else %}
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    <span>Issues</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>&copy; 2024 Code Security Auto-Fixer. Built with ❤️ for secure coding.</p>
+        </footer>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script>
+        // Initialize AOS (Animate On Scroll)
+        AOS.init({
+            duration: 800,
+            easing: 'ease-in-out',
+            once: true,
+            offset: 100
+        });
+        
+        // Initialize theme and charts when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeTheme();
+            initializeCharts();
+            initializeNumberAnimations();
+        });
+
+        // Number counting animations
+        function initializeNumberAnimations() {
+            const numberElements = document.querySelectorAll('[data-count]');
+            
+            const animateNumber = (element, target) => {
+                const start = 0;
+                const duration = 2000;
+                const startTime = performance.now();
+                
+                const updateNumber = (currentTime) => {
+                    const elapsed = currentTime - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    
+                    const easeOutQuart = 1 - Math.pow(1 - progress, 4);
+                    const current = Math.floor(start + (target - start) * easeOutQuart);
+                    
+                    element.textContent = current;
+                    
+                    if (progress < 1) {
+                        requestAnimationFrame(updateNumber);
+                    }
+                };
+                
+                requestAnimationFrame(updateNumber);
+            };
+            
+            // Animate numbers when they come into view
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const target = parseInt(entry.target.getAttribute('data-count'));
+                        animateNumber(entry.target, target);
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.5 });
+            
+            numberElements.forEach(el => observer.observe(el));
+        }
+
+        // Theme management
+        function initializeTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.body.classList.toggle('dark-mode', savedTheme === 'dark');
+            updateThemeIcon(savedTheme);
+        }
+
+        function toggleTheme() {
+            const isDark = document.body.classList.toggle('dark-mode');
+            const theme = isDark ? 'dark' : 'light';
+            localStorage.setItem('theme', theme);
+            updateThemeIcon(theme);
+            
+            // Update charts if they exist
+            if (typeof charts !== 'undefined' && Object.keys(charts).length > 0) {
+                updateChartsTheme();
+            }
+        }
+
+        function updateThemeIcon(theme) {
+            const themeToggle = document.getElementById('themeToggle');
+            if (themeToggle) {
+                themeToggle.innerHTML = theme === 'dark' ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+            }
+        }
+
+        // Chart configuration
+        const chartConfig = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        usePointStyle: true,
+                        padding: 20,
+                        font: {
+                            size: 12
+                        }
+                    }
+                }
+            }
+        };
+
+        const lightColors = {
+            primary: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe', '#00f2fe', '#43e97b', '#38f9d7'],
+            background: '#ffffff',
+            text: '#333333'
+        };
+
+        const darkColors = {
+            primary: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe', '#00f2fe', '#43e97b', '#38f9d7'],
+            background: 'rgba(45, 55, 72, 0.8)',
+            text: '#e2e8f0'
+        };
+
+        let charts = {};
+
+        function initializeCharts() {
+            const isDark = document.body.classList.contains('dark-mode');
+            const colors = isDark ? darkColors : lightColors;
+            
+            // Create charts with server-side data
+            createIssueTypeChart({{ results.explanations|tojson }}, colors);
+            createLanguageChart({{ results.file_status|tojson }}, colors);
+            createSeverityChart({{ results.explanations|tojson }}, colors);
+            createFileStatusChart({{ results.file_status|tojson }}, colors);
+        }
+
+        function createIssueTypeChart(issues, colors) {
+            const ctx = document.getElementById('issueTypeChart');
+            if (!ctx) return;
+            
+            const issueTypes = {};
+            issues.forEach(issue => {
+                const type = issue.issue || 'Unknown';
+                issueTypes[type] = (issueTypes[type] || 0) + 1;
+            });
+            
+            const labels = Object.keys(issueTypes);
+            const data = Object.values(issueTypes);
+            
+            if (charts.issueType) {
+                charts.issueType.destroy();
+            }
+            
+            charts.issueType = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors.primary.slice(0, labels.length),
+                        borderWidth: 2,
+                        borderColor: colors.background
+                    }]
+                },
+                options: {
+                    ...chartConfig,
+                    plugins: {
+                        ...chartConfig.plugins,
+                        legend: {
+                            ...chartConfig.plugins.legend,
+                            labels: {
+                                ...chartConfig.plugins.legend.labels,
+                                color: colors.text
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createLanguageChart(fileStatus, colors) {
+            const ctx = document.getElementById('languageChart');
+            if (!ctx) return;
+            
+            const languageCounts = {};
+            fileStatus.forEach(file => {
+                const langRaw = file.language || 'Unknown';
+                const lang = (langRaw || '').toLowerCase();
+                if (lang === 'unknown' || lang === 'text') {
+                    return;
+                }
+                languageCounts[langRaw] = (languageCounts[langRaw] || 0) + 1;
+            });
+            
+            const labels = Object.keys(languageCounts);
+            const data = Object.values(languageCounts);
+            
+            if (charts.language) {
+                charts.language.destroy();
+            }
+            
+            charts.language = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Files',
+                        data: data,
+                        backgroundColor: colors.primary.slice(0, labels.length),
+                        borderColor: colors.primary.slice(0, labels.length),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    ...chartConfig,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: colors.text
+                            },
+                            grid: {
+                                color: colors.text + '20'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: colors.text
+                            },
+                            grid: {
+                                color: colors.text + '20'
+                            }
+                        }
+                    },
+                    plugins: {
+                        ...chartConfig.plugins,
+                        legend: {
+                            ...chartConfig.plugins.legend,
+                            labels: {
+                                ...chartConfig.plugins.legend.labels,
+                                color: colors.text
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createSeverityChart(issues, colors) {
+            const ctx = document.getElementById('severityChart');
+            if (!ctx) return;
+            
+            const severityCounts = {
+                'Critical': 0,
+                'High': 0,
+                'Medium': 0,
+                'Low': 0
+            };
+            
+            const normalize = (value) => {
+                if (!value || typeof value !== 'string') return null;
+                const v = value.trim().toLowerCase();
+                if (v.startsWith('crit')) return 'Critical';
+                if (v.startsWith('hi')) return 'High';
+                if (v.startsWith('med')) return 'Medium';
+                if (v.startsWith('lo')) return 'Low';
+                return null;
+            };
+            const heuristicBucket = (issueType) => {
+                const t = (issueType || '').toLowerCase();
+                if (t.includes('sql injection') || t.includes('xss') || t.includes('rce')) return 'Critical';
+                if (t.includes('hardcoded') || t.includes('password')) return 'High';
+                if (t.includes('deprecated') || t.includes('weak')) return 'Medium';
+                return 'Low';
+            };
+            issues.forEach(issue => {
+                const sev = normalize(issue.severity) || heuristicBucket(issue.issue);
+                severityCounts[sev]++;
+            });
+            
+            const labels = Object.keys(severityCounts);
+            const data = Object.values(severityCounts);
+            const severityColors = ['#f5576c', '#f093fb', '#4facfe', '#43e97b'];
+            
+            if (charts.severity) {
+                charts.severity.destroy();
+            }
+            
+            charts.severity = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: severityColors,
+                        borderWidth: 2,
+                        borderColor: colors.background
+                    }]
+                },
+                options: {
+                    ...chartConfig,
+                    plugins: {
+                        ...chartConfig.plugins,
+                        legend: {
+                            ...chartConfig.plugins.legend,
+                            labels: {
+                                ...chartConfig.plugins.legend.labels,
+                                color: colors.text
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createFileStatusChart(fileStatus, colors) {
+            const ctx = document.getElementById('fileStatusChart');
+            if (!ctx) return;
+            
+            const cleanFiles = fileStatus.filter(f => f.status === 'clean').length;
+            const filesWithIssues = fileStatus.length - cleanFiles;
+            
+            if (charts.fileStatus) {
+                charts.fileStatus.destroy();
+            }
+            
+            charts.fileStatus = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Clean Files', 'Files with Issues'],
+                    datasets: [{
+                        data: [cleanFiles, filesWithIssues],
+                        backgroundColor: ['#43e97b', '#f5576c'],
+                        borderWidth: 2,
+                        borderColor: colors.background
+                    }]
+                },
+                options: {
+                    ...chartConfig,
+                    plugins: {
+                        ...chartConfig.plugins,
+                        legend: {
+                            ...chartConfig.plugins.legend,
+                            labels: {
+                                ...chartConfig.plugins.legend.labels,
+                                color: colors.text
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChartsTheme() {
+            const isDark = document.body.classList.contains('dark-mode');
+            const colors = isDark ? darkColors : lightColors;
+            
+            Object.values(charts).forEach(chart => {
+                if (chart && typeof chart.update === 'function') {
+                    chart.options.plugins.legend.labels.color = colors.text;
+                    chart.update();
+                }
+            });
+        }
+
+        function downloadReport() {
+            const id = '{{ scan_id }}';
+            if (id) {
+                window.open(`/results/${id}/download.xlsx`, '_blank');
+            }
+        }
+    </script>
+</body>
+</html>

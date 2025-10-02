@@ -1,0 +1,11 @@
+tree_sitter
+semgrep
+gitpython
+pygithub
+openai
+pytest
+rich
+flask
+python-dotenv
+openpyxl
+langgraph>=0.6.8
